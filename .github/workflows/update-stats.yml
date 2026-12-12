@@ -32,16 +32,28 @@ jobs:
           mkdir -p assets
           node -e '
             import fs from "fs";
-            import renderStatsCard from "/tmp/grs/src/cards/stats-card.js";
-            import fetchStats from "/tmp/grs/src/fetchers/stats-fetcher.js";
-            import renderTopLanguages from "/tmp/grs/src/cards/top-languages-card.js";
-            import fetchTopLanguages from "/tmp/grs/src/fetchers/top-languages-fetcher.js";
+            import statsHandler from "/tmp/grs/api/index.js";
+            import langsHandler from "/tmp/grs/api/top-langs.js";
 
-            const stats = await fetchStats("pr3st00");
-            fs.writeFileSync("assets/stats.svg", renderStatsCard(stats));
+            const renderToFile = (handler, query, outputPath) =>
+              new Promise((resolve, reject) => {
+                const req = { query };
+                const res = {
+                  setHeader: () => {},
+                  status: (code) => {
+                    if (code >= 400) reject(new Error(`HTTP ${code}`));
+                    return res;
+                  },
+                  send: (svg) => {
+                    fs.writeFileSync(outputPath, svg);
+                    resolve();
+                  },
+                };
+                Promise.resolve(handler(req, res)).catch(reject);
+              });
 
-            const langs = await fetchTopLanguages("pr3st00");
-            fs.writeFileSync("assets/top-langs.svg", renderTopLanguages(langs, { layout: "compact" }));
+            await renderToFile(statsHandler, { username: "pr3st00" }, "assets/stats.svg");
+            await renderToFile(langsHandler, { username: "pr3st00", layout: "compact" }, "assets/top-langs.svg");
           '
 
       - name: Commit e Push dos SVGs atualizados
