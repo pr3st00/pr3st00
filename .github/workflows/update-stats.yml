@@ -2,9 +2,7 @@ name: Atualizar Cards de Estatísticas
 
 on:
   schedule:
-    # Roda automaticamente todo dia às 03:00 UTC (00:00 BRT)
     - cron: '0 3 * * *'
-  # Permite disparar manualmente pela aba "Actions" do GitHub
   workflow_dispatch:
 
 permissions:
@@ -20,12 +18,12 @@ jobs:
       - name: Configurar Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Baixar código do github-readme-stats
         run: |
           git clone --depth 1 https://github.com/anuraghazra/github-readme-stats.git /tmp/grs
-          cd /tmp/grs && npm ci --omit=dev
+          cd /tmp/grs && npm ci --omit=dev --ignore-scripts
 
       - name: Gerar SVGs das estatísticas
         env:
@@ -33,19 +31,17 @@ jobs:
         run: |
           mkdir -p assets
           node -e '
-            const fs = require("fs");
-            const renderStatsCard = require("/tmp/grs/src/cards/stats-card");
-            const fetchStats = require("/tmp/grs/src/fetchers/stats-fetcher");
-            const renderTopLanguages = require("/tmp/grs/src/cards/top-languages-card");
-            const fetchTopLanguages = require("/tmp/grs/src/fetchers/top-languages-fetcher");
+            import fs from "fs";
+            import renderStatsCard from "/tmp/grs/src/cards/stats-card.js";
+            import fetchStats from "/tmp/grs/src/fetchers/stats-fetcher.js";
+            import renderTopLanguages from "/tmp/grs/src/cards/top-languages-card.js";
+            import fetchTopLanguages from "/tmp/grs/src/fetchers/top-languages-fetcher.js";
 
-            (async () => {
-              const stats = await fetchStats("pr3st00");
-              fs.writeFileSync("assets/stats.svg", renderStatsCard(stats));
+            const stats = await fetchStats("pr3st00");
+            fs.writeFileSync("assets/stats.svg", renderStatsCard(stats));
 
-              const langs = await fetchTopLanguages("pr3st00");
-              fs.writeFileSync("assets/top-langs.svg", renderTopLanguages(langs, { layout: "compact" }));
-            })();
+            const langs = await fetchTopLanguages("pr3st00");
+            fs.writeFileSync("assets/top-langs.svg", renderTopLanguages(langs, { layout: "compact" }));
           '
 
       - name: Commit e Push dos SVGs atualizados
