@@ -1,0 +1,56 @@
+name: Atualizar Cards de Estatísticas
+
+on:
+  schedule:
+    # Roda automaticamente todo dia às 03:00 UTC (00:00 BRT)
+    - cron: '0 3 * * *'
+  # Permite disparar manualmente pela aba "Actions" do GitHub
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  generate-cards:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do repositório do perfil
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Baixar código do github-readme-stats
+        run: |
+          git clone --depth 1 https://github.com/anuraghazra/github-readme-stats.git /tmp/grs
+          cd /tmp/grs && npm ci --omit=dev
+
+      - name: Gerar SVGs das estatísticas
+        env:
+          PAT_1: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p assets
+          node -e '
+            const fs = require("fs");
+            const renderStatsCard = require("/tmp/grs/src/cards/stats-card");
+            const fetchStats = require("/tmp/grs/src/fetchers/stats-fetcher");
+            const renderTopLanguages = require("/tmp/grs/src/cards/top-languages-card");
+            const fetchTopLanguages = require("/tmp/grs/src/fetchers/top-languages-fetcher");
+
+            (async () => {
+              const stats = await fetchStats("pr3st00");
+              fs.writeFileSync("assets/stats.svg", renderStatsCard(stats));
+
+              const langs = await fetchTopLanguages("pr3st00");
+              fs.writeFileSync("assets/top-langs.svg", renderTopLanguages(langs, { layout: "compact" }));
+            })();
+          '
+
+      - name: Commit e Push dos SVGs atualizados
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/stats.svg assets/top-langs.svg
+          git diff --quiet && git diff --staged --quiet || (git commit -m "chore: atualizar cards de estatísticas" && git push)
